@@ -1,13 +1,35 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Header from "../../components/header/Header";
 import { useAuth } from "../../context/authContext";
+import { getAddresses } from "../../services/addresses";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
+  const [addresses, setAddresses] = useState([]);
+  const [isLoadingAddresses, setIsLoadingAddresses] = useState(true);
+  const [addressError, setAddressError] = useState("");
   const [error, setError] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    getAddresses({ signal: controller.signal })
+      .then((response) => setAddresses(response?.addresses || []))
+      .catch((requestError) => {
+        if (requestError.name !== "AbortError") {
+          setAddressError(requestError.message || "Could not load saved addresses.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingAddresses(false);
+      });
+
+    return () => controller.abort();
+  }, []);
 
   async function handleSignOut() {
     setIsSigningOut(true);
@@ -106,6 +128,49 @@ export default function ProfilePage() {
                   {isSigningOut ? "Signing out…" : "Sign out"}
                 </button>
               </div>
+            </div>
+          </section>
+
+          {(location.state?.addressCreated || location.state?.addressUpdated) && (
+            <p className="profile-feedback address-created-feedback" role="status">
+              {location.state.addressUpdated ? "Address updated." : "Address saved to your account."}
+            </p>
+          )}
+
+          <section aria-labelledby="profile-addresses-title" className="profile-panel profile-address-panel">
+            <div className="profile-panel-heading">
+              <div>
+                <h2 id="profile-addresses-title">Shipping addresses</h2>
+                <p>{addresses.length ? `${addresses.length} saved ${addresses.length === 1 ? "address" : "addresses"}` : "Add an address for your next order."}</p>
+              </div>
+              <Link className="profile-add-address" to="/addresses/new">
+                Add address <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
+            <div className="saved-addresses">
+              {isLoadingAddresses ? (
+                <p aria-live="polite" className="saved-address-state">Loading saved addresses…</p>
+              ) : addressError ? (
+                <p className="profile-feedback is-error" role="alert">{addressError}</p>
+              ) : addresses.length ? (
+                addresses.map((address) => (
+                  <Link
+                    className={address.is_default ? "saved-address is-default" : "saved-address"}
+                    key={address.id}
+                    to={`/addresses/${address.id}/edit`}
+                  >
+                    <div className="saved-address-topline">
+                      <strong>{address.full_name}</strong>
+                      {address.is_default && <span className="default-address-badge">Default</span>}
+                    </div>
+                    <p>{address.street_line_1}</p>
+                    <p>{[address.ward, address.city].filter(Boolean).join(", ")}</p>
+                    <span className="saved-address-phone">{address.phone}</span>
+                  </Link>
+                ))
+              ) : (
+                <p className="saved-address-state">No saved addresses yet. Add one for checkout.</p>
+              )}
             </div>
           </section>
         </div>

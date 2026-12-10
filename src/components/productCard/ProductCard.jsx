@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 function formatPrice(price) {
   const value = Number(price);
   return Number.isFinite(value)
@@ -9,6 +11,9 @@ function formatPrice(price) {
 }
 
 export default function ProductCard({ product, onAddToCart }) {
+  const [isAdding, setIsAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [addError, setAddError] = useState("");
   const image =
     product.image_url ||
     product.image ||
@@ -20,6 +25,22 @@ export default function ProductCard({ product, onAddToCart }) {
     product.category?.name || product.category_name || "Hardware";
   const isOutOfStock = product.stock_status === "out_of_stock";
   const isComingSoon = product.stock_status === "coming_soon";
+
+  async function handleAddToCart() {
+    if (!onAddToCart) return;
+    setIsAdding(true);
+    setAdded(false);
+    setAddError("");
+    try {
+      const result = await onAddToCart(product);
+      if (result?.requiresAuthentication) return;
+      setAdded(true);
+    } catch (error) {
+      setAddError(error.message || "Could not add this product.");
+    } finally {
+      setIsAdding(false);
+    }
+  }
 
   return (
     <article className="product-card">
@@ -69,7 +90,7 @@ export default function ProductCard({ product, onAddToCart }) {
             aria-label={`Add ${product.name} to cart`}
             className="add-to-cart"
             disabled={isOutOfStock || isComingSoon}
-            onClick={() => onAddToCart?.(product)}
+            onClick={handleAddToCart}
             title={
               isOutOfStock
                 ? "Out of stock"
@@ -83,9 +104,18 @@ export default function ProductCard({ product, onAddToCart }) {
               ? "Sold out"
               : isComingSoon
                 ? "Notify me"
-                : "Add to cart"}
+                : isAdding
+                  ? "Adding…"
+                  : added
+                    ? "Added"
+                    : "Add to cart"}
           </button>
         </div>
+        {addError && (
+          <p className="product-add-error" role="alert">
+            {addError}
+          </p>
+        )}
       </div>
     </article>
   );

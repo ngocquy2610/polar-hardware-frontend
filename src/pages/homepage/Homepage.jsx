@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getProducts } from "../../services/products";
+import { useAuth } from "../../context/authContext";
+import { useCart } from "../../context/cartContext";
 
 import Header from "../../components/header/Header";
 import HomeCover from "../../components/homepage/HomeCover";
@@ -13,8 +16,10 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
-  const [cartCount, setCartCount] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
+  const { user } = useAuth();
+  const { addItem } = useCart();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -73,8 +78,15 @@ export default function HomePage() {
     });
   }, [activeCategory, products, searchTerm]);
 
-  function addToCart() {
-    setCartCount((count) => count + 1);
+  async function addToCart(product) {
+    if (!user) {
+      navigate("/login", {
+        state: { from: { pathname: "/" }, pendingProductId: product.id },
+      });
+      return { requiresAuthentication: true };
+    }
+
+    await addItem(product.id, 1);
   }
 
   return (
@@ -83,11 +95,7 @@ export default function HomePage() {
         <p>Built for your next big idea</p>
         <span>Thoughtful hardware. Straight to your setup.</span>
       </div>
-      <Header
-        cartCount={cartCount}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-      />
+      <Header searchTerm={searchTerm} onSearchChange={setSearchTerm} />
 
       <div className="page-shell">
         <HomeCover />

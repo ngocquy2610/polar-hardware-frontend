@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/authContext";
+import { useCart } from "../../context/cartContext";
 
 export default function AuthPage({ mode }) {
   const isRegister = mode === "register";
   const { user, isLoading, login, register } = useAuth();
+  const { addItem } = useCart();
   const location = useLocation();
   const navigate = useNavigate();
   const [form, setForm] = useState({
@@ -16,8 +18,11 @@ export default function AuthPage({ mode }) {
   });
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasCompletedAuth, setHasCompletedAuth] = useState(false);
 
-  if (!isLoading && user) return <Navigate replace to="/profile" />;
+  if (!isLoading && user && !isSubmitting && !hasCompletedAuth) {
+    return <Navigate replace to="/profile" />;
+  }
 
   function updateField(event) {
     setForm((current) => ({
@@ -41,9 +46,24 @@ export default function AuthPage({ mode }) {
     try {
       if (isRegister) {
         await register(form);
-        navigate("/profile", { replace: true });
       } else {
         await login({ email: form.email, password: form.password });
+      }
+      setHasCompletedAuth(true);
+
+      if (location.state?.pendingProductId) {
+        try {
+          await addItem(location.state.pendingProductId, 1);
+          navigate("/cart", { replace: true });
+        } catch (cartError) {
+          navigate("/cart", {
+            replace: true,
+            state: {
+              cartError: cartError.message || "Could not add that product.",
+            },
+          });
+        }
+      } else {
         navigate(location.state?.from?.pathname || "/profile", {
           replace: true,
         });

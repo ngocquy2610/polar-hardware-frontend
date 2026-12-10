@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/authContext";
+import { useCart } from "../../context/cartContext";
 
-export default function Header({
-  cartCount = 0,
-  searchTerm = "",
-  onSearchChange,
-}) {
+export default function Header({ searchTerm = "", onSearchChange }) {
   const { user, isLoading, logout } = useAuth();
+  const { itemCount } = useCart();
   const [authError, setAuthError] = useState("");
 
   function handleSearch(event) {
@@ -57,9 +55,13 @@ export default function Header({
         </form>
 
         <nav aria-label="Shop actions" className="header-actions">
-          <button className="header-action cart-action" type="button">
-            Cart <span className="cart-count">{cartCount}</span>
-          </button>
+          <Link
+            aria-label={`Cart, ${itemCount} items`}
+            className="header-action cart-action"
+            to="/cart"
+          >
+            Cart <span className="cart-count">{itemCount}</span>
+          </Link>
           {isLoading ? (
             <span
               aria-label="Checking account"
